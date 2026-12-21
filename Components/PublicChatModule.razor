@@ -1,6 +1,8 @@
 @using CITADEL_NEXUS_PUBLIC.Services
+@implements IAsyncDisposable
 @inject PublicOracleClient OracleClient
 @inject SanityFilterService SanityFilter
+@inject IJSRuntime JS
 
 <MudPaper Class="pa-6 border-sovereign" Elevation="0">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
@@ -19,13 +21,20 @@
         </MudAlert>
     }
 
-    <MudCheckBox @bind-Value="_acceptedRules" Color="Color.Primary" Label="I accept the public channel policy and restricted usage rules." Class="mb-3" />
+    <MudCheckBox @bind-Value="_acceptedRules" Color="Color.Primary" Label="I accept the public channel policy and restricted usage rules." Class="mb-2" />
+    <MudCheckBox @bind-Value="_autoSpeak" Color="Color.Primary" Label="Auto-read replies aloud (browser TTS)" Class="mb-3" />
 
     <MudTextField T="string" @bind-Value="_prompt" Label="Message" Variant="Variant.Outlined" FullWidth="true" Lines="4" />
 
-    <MudStack Row="true" Spacing="2" Class="mt-3">
+    <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
         <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!_acceptedRules || !_ready || _busy)" OnClick="SendAsync">
             @_sendLabel
+        </MudButton>
+        <MudButton Color="@(_listening ? Color.Error : Color.Info)" Variant="Variant.Outlined" Disabled="@(!_sttSupported || _busy)" OnClick="ToggleMicAsync">
+            @(_listening ? "Stop Mic" : "Mic (STT)")
+        </MudButton>
+        <MudButton Color="Color.Default" Variant="Variant.Outlined" Disabled="@(!_ttsSupported)" OnClick="StopSpeakingAsync">
+            Stop Audio
         </MudButton>
         <MudButton Color="Color.Secondary" Variant="Variant.Outlined" Disabled="_busy" OnClick="Clear">Clear</MudButton>
     </MudStack>
@@ -43,7 +52,15 @@
                 <MudTimelineItem Color="Color.Primary" Variant="Variant.Text">
                     <ItemContent>
                         <MudPaper Class="pa-3 panel-dark" Elevation="0">
-                            <MudText Typo="Typo.caption">@message.Timestamp.ToLocalTime().ToString("g")</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.caption">@message.Timestamp.ToLocalTime().ToString("g")</MudText>
+                                @if (_ttsSupported)
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => SpeakAsync(message.Response))">
+                                        Read Aloud
+                                    </MudButton>
+                                }
+                            </MudStack>
                             <MudText Typo="Typo.body2"><b>Prompt:</b> @message.Prompt</MudText>
                             <MudText Typo="Typo.body2"><b>Oracle:</b> @message.Response</MudText>
                         </MudPaper>
@@ -56,9 +73,14 @@
 
 @code {
     private readonly List<ChatRecord> _messages = [];
+    private DotNetObjectReference<PublicChatModule>? _dotNetRef;
     private bool _acceptedRules;
+    private bool _autoSpeak;
     private bool _busy;
     private bool _ready;
+    private bool _listening;
+    private bool _sttSupported;
+    private bool _ttsSupported;
     private string _prompt = string.Empty;
     private string _status = string.Empty;
     private Severity _statusSeverity = Severity.Info;
@@ -67,6 +89,67 @@
     protected override void OnInitialized()
     {
         _ready = OracleClient.IsConfigured();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            _sttSupported = await JS.InvokeAsync<bool>("citadelVoice.isSttSupported");
+            _ttsSupported = await JS.InvokeAsync<bool>("citadelVoice.isTtsSupported");
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleMicAsync()
+    {
+        if (_listening)
+        {
+            await JS.InvokeVoidAsync("citadelVoice.stopListening");
+            _listening = false;
+            return;
+        }
+
+        var started = await JS.InvokeAsync<bool>("citadelVoice.startListening", _dotNetRef);
+        _listening = started;
+        _statusSeverity = started ? Severity.Info : Severity.Warning;
+        _status = started ? "Listening for voice input..." : "Speech recognition is not supported in this browser.";
+    }
+
+    [JSInvokable]
+    public void OnVoiceTranscript(string transcript)
+    {
+        _prompt = string.IsNullOrWhiteSpace(_prompt) ? transcript : $"{_prompt.TrimEnd()} {transcript}";
+        _statusSeverity = Severity.Info;
+        _status = "Voice transcript captured.";
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnVoiceError(string error)
+    {
+        _listening = false;
+        _statusSeverity = Severity.Warning;
+        _status = $"Mic error: {error}";
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnVoiceEnded()
+    {
+        _listening = false;
+        StateHasChanged();
+    }
+
+    private async Task SpeakAsync(string text)
+    {
+        await JS.InvokeAsync<bool>("citadelVoice.speak", text);
+    }
+
+    private async Task StopSpeakingAsync()
+    {
+        await JS.InvokeVoidAsync("citadelVoice.stopSpeaking");
     }
 
     private async Task SendAsync()
@@ -91,6 +174,10 @@
         {
             _messages.Insert(0, new ChatRecord(DateTimeOffset.UtcNow, trimmedPrompt, result.Message));
             _prompt = string.Empty;
+            if (_autoSpeak && _ttsSupported)
+            {
+                await SpeakAsync(result.Message);
+            }
         }
 
         _busy = false;
@@ -101,6 +188,16 @@
     {
         _prompt = string.Empty;
         _status = string.Empty;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dotNetRef is not null)
+        {
+            try { await JS.InvokeVoidAsync("citadelVoice.stopListening"); } catch { }
+            try { await JS.InvokeVoidAsync("citadelVoice.stopSpeaking"); } catch { }
+            _dotNetRef.Dispose();
+        }
     }
 
     private sealed record ChatRecord(DateTimeOffset Timestamp, string Prompt, string Response);
