@@ -1,0 +1,116 @@
+@page "/fleet"
+@using CITADEL_NEXUS_PUBLIC.Services
+@inject FleetStatusClient FleetClient
+
+<PageTitle>Fleet Status — Citadel Nexus</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-8">
+    <MudPaper Class="pa-6 mb-6 border-sovereign" Elevation="0">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+            <div>
+                <MudText Typo="Typo.h4">Public Fleet &amp; RAG Status</MudText>
+                <MudText Typo="Typo.body2" Class="mt-1">
+                    Live read-only telemetry polled directly from public Hugging Face Spaces. No credentials or private endpoints are used in this browser app.
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync" Disabled="_loading">
+                @(_loading ? "Refreshing..." : "Refresh")
+            </MudButton>
+        </MudStack>
+
+        @if (_snapshot is not null)
+        {
+            <MudText Typo="Typo.caption" Class="mb-4 d-block">
+                Last checked (UTC): @_snapshot.CheckedAtUtc.ToString("yyyy-MM-dd HH:mm:ss")
+            </MudText>
+
+            <MudGrid Class="mb-4">
+                <MudItem xs="12" md="6">
+                    <MudPaper Class="pa-4 panel-dark" Elevation="0">
+                        <MudText Typo="Typo.h6" GutterBottom="true">Oppo-TIA RAG API</MudText>
+                        @if (_snapshot.Rag.Reachable)
+                        {
+                            <MudText Typo="Typo.body2">Status: <strong>@_snapshot.Rag.Status</strong> (v@_snapshot.Rag.Version)</MudText>
+                            <MudText Typo="Typo.body2">Indexed chunks: <strong>@_snapshot.Rag.ChunksIndexed</strong> (@_snapshot.Rag.Backend)</MudText>
+                            <MudText Typo="Typo.body2">Embedder: @_snapshot.Rag.EmbedModel</MudText>
+                            <MudText Typo="Typo.body2">Personas: @string.Join(", ", _snapshot.Rag.Personas)</MudText>
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true">@_snapshot.Rag.Error</MudAlert>
+                        }
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudPaper Class="pa-4 panel-dark" Elevation="0">
+                        <MudText Typo="Typo.h6" GutterBottom="true">Boundary &amp; Security</MudText>
+                        <MudText Typo="Typo.body2">
+                            Public frontier runs read-only against public Spaces. Private nodes return HTTP 404 to unauthenticated probes by design.
+                        </MudText>
+                        <MudText Typo="Typo.body2" Class="mt-2">
+                            Private coding, wallet, and admin services remain isolated on loopback / authenticated server APIs — never embedded in Blazor WebAssembly.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+
+            @if (_snapshot.Fleet.Reachable)
+            {
+                <MudTable Items="_snapshot.Fleet.Nodes" Dense="true" Hover="true" Elevation="0" Class="panel-dark">
+                    <HeaderContent>
+                        <MudTh>Node</MudTh>
+                        <MudTh>Role</MudTh>
+                        <MudTh>Public Probe</MudTh>
+                        <MudTh>HTTP</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Node"><strong>@context.Name</strong></MudTd>
+                        <MudTd DataLabel="Role">@context.Role</MudTd>
+                        <MudTd DataLabel="Public Probe">
+                            @if (context.Reachable)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Online</MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Private / Offline</MudChip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="HTTP">@(context.HttpStatus?.ToString() ?? "-")</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning">@_snapshot.Fleet.Error</MudAlert>
+            }
+        }
+        else if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private FleetStatusClient.FleetSnapshot? _snapshot;
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        _loading = true;
+        try
+        {
+            _snapshot = await FleetClient.FetchAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

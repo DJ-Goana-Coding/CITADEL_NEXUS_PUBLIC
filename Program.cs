@@ -16,5 +16,6 @@ builder.Services.AddSingleton(Options.Create(publicOracleOptions));
 builder.Services.AddMudServices();
 builder.Services.AddScoped<SanityFilterService>();
 builder.Services.AddScoped<PublicOracleClient>();
+builder.Services.AddScoped<FleetStatusClient>();
 
 await builder.Build().RunAsync();
