@@ -1,0 +1,113 @@
+@page "/studio"
+@inject IJSRuntime JS
+
+<PageTitle>WASM Graphics, Media &amp; Web3 Modules — Project Nexus Public</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-8">
+    <MudPaper Class="pa-6 mb-6 border-sovereign" Elevation="0">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+            <div>
+                <MudText Typo="Typo.h4">Modular Studio Capabilities</MudText>
+                <MudText Typo="Typo.body2" Class="mt-1">
+                    Client-side readiness check for .NET WebAssembly, real-time 3D graphics (WebGPU/WebGL2), video/audio pipelines, voice, and Web3 provider detection. No keys or private routes are used.
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RunProbeAsync" Disabled="_running">
+                @(_running ? "Probing..." : "Re-scan")
+            </MudButton>
+        </MudStack>
+
+        @if (_caps is not null)
+        {
+            <MudGrid Class="mt-2">
+                <MudItem xs="12" md="4">
+                    <MudPaper Class="pa-4 panel-dark" Elevation="0">
+                        <MudText Typo="Typo.h6" GutterBottom="true">WASM &amp; Compute</MudText>
+                        <MudText Typo="Typo.body2">WebAssembly: <strong>@Badge(_caps.Wasm)</strong></MudText>
+                        <MudText Typo="Typo.body2">WASM SIMD: <strong>@Badge(_caps.WasmSimd)</strong></MudText>
+                        <MudText Typo="Typo.body2">SharedArrayBuffer: <strong>@Badge(_caps.SharedArrayBuffer)</strong></MudText>
+                        <MudText Typo="Typo.body2">CPU Threads: <strong>@_caps.HardwareConcurrency</strong></MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudPaper Class="pa-4 panel-dark" Elevation="0">
+                        <MudText Typo="Typo.h6" GutterBottom="true">Gaming &amp; Video Graphics</MudText>
+                        <MudText Typo="Typo.body2">WebGPU: <strong>@Badge(_caps.WebGpu)</strong> (@_caps.GpuAdapter)</MudText>
+                        <MudText Typo="Typo.body2">WebGL2: <strong>@Badge(_caps.Webgl2)</strong></MudText>
+                        <MudText Typo="Typo.body2">OffscreenCanvas: <strong>@Badge(_caps.OffscreenCanvas)</strong></MudText>
+                        <MudText Typo="Typo.body2">WebCodecs Video: <strong>@Badge(_caps.WebCodecs)</strong></MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudPaper Class="pa-4 panel-dark" Elevation="0">
+                        <MudText Typo="Typo.h6" GutterBottom="true">Audio, Voice &amp; Web3</MudText>
+                        <MudText Typo="Typo.body2">WebAudio: <strong>@Badge(_caps.WebAudio)</strong></MudText>
+                        <MudText Typo="Typo.body2">MediaRecorder: <strong>@Badge(_caps.MediaRecorder)</strong></MudText>
+                        <MudText Typo="Typo.body2">STT / TTS: <strong>@Badge(_caps.Stt)</strong> / <strong>@Badge(_caps.Tts)</strong></MudText>
+                        <MudText Typo="Typo.body2">Web3 Provider (EIP-1193): <strong>@Badge(_caps.Web3Provider)</strong></MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        }
+        else
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-6 border-sovereign" Elevation="0">
+        <MudText Typo="Typo.h5" GutterBottom="true">Modular Plug-In Architecture</MudText>
+        <MudText Typo="Typo.body2">
+            Each capability slot is isolated behind a clean client interface so graphics engines (Three.js/Babylon.js/WebGPU), video compositors (WebCodecs/FFmpeg WASM), and read-only Web3 connectors (EIP-1193/viem/Nethereum) can be dropped in independently without bundling secrets into Blazor WebAssembly.
+        </MudText>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private CapabilityReport? _caps;
+    private bool _running;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await RunProbeAsync();
+        }
+    }
+
+    private async Task RunProbeAsync()
+    {
+        _running = true;
+        try
+        {
+            _caps = await JS.InvokeAsync<CapabilityReport>("nexusCapabilities.probe");
+        }
+        finally
+        {
+            _running = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string Badge(bool ok) => ok ? "Ready" : "Unavailable";
+
+    private sealed class CapabilityReport
+    {
+        public bool Wasm { get; set; }
+        public bool WasmSimd { get; set; }
+        public bool SharedArrayBuffer { get; set; }
+        public bool WebGpu { get; set; }
+        public string GpuAdapter { get; set; } = "none";
+        public bool Webgl2 { get; set; }
+        public bool Webgl { get; set; }
+        public bool OffscreenCanvas { get; set; }
+        public bool WebAudio { get; set; }
+        public bool WebCodecs { get; set; }
+        public bool MediaRecorder { get; set; }
+        public bool Web3Provider { get; set; }
+        public bool Stt { get; set; }
+        public bool Tts { get; set; }
+        public int HardwareConcurrency { get; set; }
+        public double DeviceMemoryGb { get; set; }
+    }
+}
