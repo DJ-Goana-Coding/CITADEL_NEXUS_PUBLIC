@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CITADEL_NEXUS_PUBLIC</title>
+  <script>
+    (function () {
+      var p = window.location.pathname;
+      if (/^\/(fleet|studio|showcase)(\/|$)/.test(p)) {
+        sessionStorage.setItem("spa_redirect", p + window.location.search + window.location.hash);
+        window.location.replace("/");
+      }
+    })();
+  </script>
+</head>
+<body>
+  <p>Redirecting to <a href="/">Project Nexus</a>…</p>
+</body>
+</html>

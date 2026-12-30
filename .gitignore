@@ -1,8 +1,7 @@
+.env
+workspace/tmp/
+__pycache__/
+*.pyc
+.venv/
 bin/
 obj/
-publish/
-.vs/
-
-# user-specific
-*.user
-*.suo

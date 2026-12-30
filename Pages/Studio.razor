@@ -17,7 +17,11 @@
             </MudButton>
         </MudStack>
 
-        @if (_caps is not null)
+        @if (_probeError is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@_probeError</MudAlert>
+        }
+        else if (_caps is not null)
         {
             <MudGrid Class="mt-2">
                 <MudItem xs="12" md="4">
@@ -65,6 +69,7 @@
 
 @code {
     private CapabilityReport? _caps;
+    private string? _probeError;
     private bool _running;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -78,9 +83,20 @@
     private async Task RunProbeAsync()
     {
         _running = true;
+        _probeError = null;
         try
         {
             _caps = await JS.InvokeAsync<CapabilityReport>("nexusCapabilities.probe");
+        }
+        catch (JSException)
+        {
+            _caps = null;
+            _probeError = "Browser capability probe unavailable. Hard-refresh the page to load the latest scripts.";
+        }
+        catch (Exception)
+        {
+            _caps = null;
+            _probeError = "Unable to complete browser capability scan right now.";
         }
         finally
         {
