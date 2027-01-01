@@ -1,27 +1,59 @@
 html, body {
     margin: 0;
-    background-color: #080808;
-    color: #f8f8f8;
-    font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background:
+        radial-gradient(circle at 82% -10%, rgba(0, 242, 254, 0.10), transparent 34rem),
+        radial-gradient(circle at 18% 8%, rgba(201, 162, 39, 0.08), transparent 30rem),
+        #090d16;
+    color: #e6ecf5;
+    font-family: "Instrument Sans", "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+}
+
+h1, h2, h3, h4, .mud-typography-h3, .mud-typography-h4, .mud-typography-h5, .mud-typography-h6 {
+    font-family: "Alata", "Instrument Sans", "Segoe UI", sans-serif;
 }
 
 a {
-    color: #c9a227;
+    color: #00f2fe;
+}
+
+.sovereign-appbar {
+    background: rgba(9, 13, 22, 0.92) !important;
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(132, 148, 149, 0.22);
+}
+
+.citadel-main {
+    min-height: calc(100vh - 52px);
 }
 
 .border-sovereign {
-    border: 1px solid rgba(201, 162, 39, 0.5);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.25));
+    border-radius: 12px;
+    border: 1px solid rgba(201, 162, 39, 0.42);
+    background: linear-gradient(145deg, rgba(15, 19, 28, 0.96), rgba(9, 13, 22, 0.98));
 }
 
 .panel-dark {
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.02);
+    height: 100%;
+    border-radius: 10px;
+    border: 1px solid rgba(132, 148, 149, 0.22);
+    background: #121722;
+    transition: border-color 0.15s ease;
+}
+
+.panel-dark:hover {
+    border-color: rgba(0, 242, 254, 0.42);
 }
 
 .showcase-card {
-    border: 1px solid rgba(201, 162, 39, 0.4);
-    background: #0f0f0f;
+    border-radius: 10px;
+    border: 1px solid rgba(201, 162, 39, 0.42);
+    background: #0f131c;
+    transition: border-color 0.15s ease;
+}
+
+.showcase-card:hover {
+    border-color: rgba(0, 242, 254, 0.5);
 }
 
 #blazor-error-ui {
